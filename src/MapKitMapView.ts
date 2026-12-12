@@ -182,6 +182,9 @@ export const MapKitMapView = defineComponent({
           const typed = ctrl as MapKitViewController;
 
           mapViewStateInternal(state).setController(ctrl);
+          // A design change redraws what the camera overlays read from the design
+          // (its attribution), as a camera change does.
+          mapViewStateInternal(state).setMapDesignTypeChangeListener(() => { cameraTick.value++; });
           mapViewStateInternal(state).setCameraPositionChangeListener(() => {
             cameraTick.value++;
           });
@@ -267,6 +270,7 @@ export const MapKitMapView = defineComponent({
 
     onBeforeUnmount(() => {
       cancelled = true;
+      mapViewStateInternal(state).setMapDesignTypeChangeListener(null);
       mapViewStateInternal(state).setCameraPositionChangeListener(null);
       mapViewStateInternal(state).setController(null);
       typedController.value = null;
