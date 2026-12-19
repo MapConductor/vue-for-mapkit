@@ -39,11 +39,11 @@ import {
   type MarkerTilingOptions,
   type PolylineTilingOptions,
   type CircleTilingOptions,
-  type OverlayCollector,
   type MapViewControllerInterface,
   mapViewStateInternal,
   RasterTilePreferenceKey,
   markerIconExtentPx,
+  MapViewBinder,
 } from '@mapconductor/js-sdk-core';
 import {
   MapKitProvider,
@@ -217,45 +217,19 @@ export const MapKitMapView = defineComponent({
             cameraTick.value++;
           });
 
-          const registry = scope.buildRegistry();
-          for (const overlay of registry.getAll()) {
-            bridgeUnsubs.push(overlay.subscribe((data) => {
-              overlay.render(data, ctrl).catch(console.error);
-            }));
-          }
+          // The wiring every provider view shares (js-sdk-core MapViewBinder,
+          // android-sdk-core's MapViewBinder): overlay rendering, in-place updates, marker animations.
+          const binder = new MapViewBinder(scope);
+          binder.bindOverlays(ctrl, { onMarkerUpdated: () => cameraTick.value++ });
+          bridgeUnsubs.push(() => binder.unbindOverlays());
 
           bridgeUnsubs.push(scope.bubbleCollector.subscribe((map) => {
             bubbleEntries.value = Array.from(map.values());
           }));
 
-          typed.setMarkerAnimationOverlayHost(scope.markerAnimationStore.start);
-          bridgeUnsubs.push(() => typedController.value?.setMarkerAnimationOverlayHost(null));
           bridgeUnsubs.push(scope.markerAnimationStore.subscribe((entries) => {
             animationEntries.value = entries;
           }));
-
-          const c = ctrl as unknown as Record<string, (s: never) => unknown>;
-          const setupUpdateHandler = <S extends { id: string }>(
-            collector: OverlayCollector<S>,
-            hasMethod: string,
-            updateMethod: string,
-            onUpdated?: () => void,
-          ) => {
-            collector.setUpdateHandler((updated) => {
-              if ((c[hasMethod] as (s: S) => boolean)?.(updated)) {
-                void (c[updateMethod] as (s: S) => Promise<void>)?.(updated);
-                onUpdated?.();
-              }
-            });
-            bridgeUnsubs.push(() => collector.setUpdateHandler(null));
-          };
-
-          setupUpdateHandler(scope.markerCollector, 'hasMarker', 'updateMarker', () => { cameraTick.value++; });
-          setupUpdateHandler(scope.circleCollector, 'hasCircle', 'updateCircle');
-          setupUpdateHandler(scope.polylineCollector, 'hasPolyline', 'updatePolyline');
-          setupUpdateHandler(scope.polygonCollector, 'hasPolygon', 'updatePolygon');
-          setupUpdateHandler(scope.groundImageCollector, 'hasGroundImage', 'updateGroundImage');
-          setupUpdateHandler(scope.rasterLayerCollector, 'hasRasterLayer', 'updateRasterLayer');
 
           context.isReady = true;
         })
