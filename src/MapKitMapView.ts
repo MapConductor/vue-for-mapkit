@@ -30,6 +30,7 @@ import {
   usePolylineTilingOptions,
   useCircleTilingOptions,
   useMarkerRenderingSupport,
+  stackInfoBubbles,
 } from '@mapconductor/js-sdk-vue/internal';
 import {
   type GeoPoint,
@@ -297,7 +298,7 @@ export const MapKitMapView = defineComponent({
                 })
               : null,
             bubbleEntries.value.length > 0 && typed
-              ? h('div', { style: overlayLayer }, bubbleEntries.value.map((entry) => {
+              ? h('div', { style: overlayLayer }, stackInfoBubbles(bubbleEntries.value, state.cameraPosition).map((entry) => {
                   const screenOffset = typed.holder.toScreenOffset(entry.positionProvider());
                   if (!screenOffset) return null;
                   const icon = entry.icon;
